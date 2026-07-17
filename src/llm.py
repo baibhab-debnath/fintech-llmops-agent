@@ -31,6 +31,26 @@ def gateway_active() -> bool:
     return bool(os.getenv("PORTKEY_API_KEY", "").strip())
 
 
+def _maybe_enable_tracing() -> None:
+    """
+    If a LangSmith key is present, turn on tracing so every graph run shows up at
+    smith.langchain.com (per-node latency, tokens, inputs/outputs). No-op without a key.
+    """
+    key = os.getenv("LANGSMITH_API_KEY") or os.getenv("LANGCHAIN_API_KEY")
+    if key:
+        os.environ.setdefault("LANGCHAIN_API_KEY", key)
+        os.environ.setdefault("LANGCHAIN_TRACING_V2", "true")
+        os.environ.setdefault("LANGCHAIN_PROJECT", os.getenv("LANGCHAIN_PROJECT", "fintech-llmops-agent"))
+
+
+_maybe_enable_tracing()
+
+
+def _embed_model_slug() -> str:
+    """EMBED_MODEL, or EMBEDDING_MODEL as an alias (matches other repos' naming)."""
+    return (os.getenv("EMBED_MODEL") or os.getenv("EMBEDDING_MODEL") or "").strip()
+
+
 # --------------------------------------------------------------------------- #
 #  Header hygiene: strip client telemetry headers before they hit the gateway
 # --------------------------------------------------------------------------- #
@@ -145,7 +165,7 @@ class _GatewayEmbeddings:
         import httpx
 
         self._base = os.environ["PORTKEY_BASE_URL"].rstrip("/")
-        self._model = os.getenv("EMBED_MODEL", "").strip()
+        self._model = _embed_model_slug()
         self._headers = {"x-portkey-api-key": os.environ["PORTKEY_API_KEY"].strip()}
         self._client = httpx.Client(transport=_clean_transport(), timeout=60.0)
 

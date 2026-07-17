@@ -92,17 +92,35 @@ START → │ guard_in │ → │ route │ → │ retrieve │ → │ genera
 
 ---
 
+## Observe it (LangSmith) — optional
+
+Every node, its latency, token count and inputs/outputs can be traced. Add a key
+to `.env`:
+
+```
+LANGSMITH_API_KEY=<your langsmith key>
+LANGCHAIN_PROJECT=fintech-llmops-agent
+```
+
+Tracing then switches on automatically (no code change) and each run appears at
+**smith.langchain.com**. Without a key, everything still runs — you just don't
+get the cloud traces. `langgraph dev` also gives you a local Studio view either way.
+
+---
+
 ## Point it at your gateway
 
-Edit `.env`:
+`.env.example` already carries known-good gateway defaults, so normally you only
+paste your key:
 
 ```
-PORTKEY_API_KEY=<your gateway key>
-PORTKEY_BASE_URL=https://<your-gateway-host>/v1
-LLM_MODEL=<chat model slug your gateway understands>
-EMBED_MODEL=<embedding model slug>
+PORTKEY_API_KEY=<your gateway key>     # <-- the only line you must fill
+PORTKEY_BASE_URL=https://beats.beegrep.com/v1
+LLM_MODEL=@aws-stage-acc/global.anthropic.claude-haiku-4-5-20251001-v1:0
+EMBED_MODEL=@aws-stage-acc/amazon.titan-embed-text-v2:0
 ```
 
+Leave `PORTKEY_API_KEY` blank and the same pipeline runs on a small local model.
 Nothing else changes — `src/graph.py` and `src/ops.py` never mention a provider.
 That indirection is the point: the gateway gives you observability, fallback and
 no lock-in, and the app stays portable.
