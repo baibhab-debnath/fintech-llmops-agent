@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>fintech-flagship — how it's built, and why (Day 8)</title>
+<title>fintech-flagship: how it is built, and why (Day 8)</title>
 <style>
   :root { --ink:#1a2233; --muted:#5b6b86; --line:#dde3ee; --bg:#f7f9fc;
           --accent:#2f6df6; --good:#16a34a; --bad:#dc2626; --warn:#d97706; --code:#0b1020; }
@@ -40,19 +40,19 @@
 <div class="wrap">
 
 <h1>fintech-flagship</h1>
-<p class="sub">A loan-support agent you can actually ship — built as a LangGraph app behind a
+<p class="sub">A loan-support agent you can actually ship: built as a LangGraph app behind a
 provider-agnostic gateway, wrapped in the Day&nbsp;8 production loop. This page explains,
-block by block, <em>what it does, why, and why it's needed.</em></p>
+block by block, <em>what it does, why, and why it is needed.</em></p>
 
 <h2>The bigger problem</h2>
 <p>An agent that answers correctly <strong>on your desk</strong> is not the same thing as an
 agent that is <strong>safe to put in front of customers</strong>. The gap between those two is
-where real systems fail — and it is exactly what the earlier days don't cover.</p>
+where real systems fail, and it is exactly what the earlier days do not cover.</p>
 <table>
   <tr><th>Day</th><th>What it gave you</th><th>What it did <em>not</em> answer</th></tr>
   <tr><td><span class="badge b-day6">Day 6</span></td><td>The agent shape: routing, retrieval (RAG), guardrails.</td><td>Is it good enough to trust?</td></tr>
-  <tr><td><span class="badge b-day7">Day 7</span></td><td>The model: fine-tuning / adaptation for the task.</td><td>Better than what's already live?</td></tr>
-  <tr><td><span class="badge b-day8">Day 8</span></td><td colspan="2"><strong>The decision: has this system earned the right to ship, and how do we keep it honest once it's live?</strong> This repo is mostly this.</td></tr>
+  <tr><td><span class="badge b-day7">Day 7</span></td><td>The model: fine-tuning / adaptation for the task.</td><td>Better than what is already live?</td></tr>
+  <tr><td><span class="badge b-day8">Day 8</span></td><td colspan="2"><strong>The decision: has this system earned the right to ship, and how do we keep it honest once it is live?</strong> This repo is mostly this.</td></tr>
 </table>
 <p>Getting it wrong is the expensive kind of wrong: a model that looks great on five demo
 questions, ships, and quietly starts declining good applicants. The flagship makes the
@@ -63,7 +63,7 @@ decision <strong>evidence-based</strong>, using the tools a real team would use.
 <figure>
 <svg width="820" height="230" viewBox="0 0 820 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Architecture">
   <rect x="10" y="20" width="800" height="90" rx="10" fill="#eef2ff" stroke="#c7d2fe"/>
-  <text x="24" y="42" font-size="13" font-weight="700" fill="#4338ca">THE AGENT (a LangGraph graph) — Days 6 + 7, folded in as nodes</text>
+  <text x="24" y="42" font-size="13" font-weight="700" fill="#4338ca">THE AGENT (a LangGraph graph): Days 6 + 7, folded in as nodes</text>
   <g font-size="12" fill="#1a2233">
     <rect x="24" y="56" width="110" height="38" rx="7" fill="#fff" stroke="#c7d2fe"/><text x="34" y="79">guard_in</text>
     <rect x="150" y="56" width="90" height="38" rx="7" fill="#fff" stroke="#c7d2fe"/><text x="162" y="79">route</text>
@@ -80,13 +80,13 @@ decision <strong>evidence-based</strong>, using the tools a real team would use.
   <defs><marker id="a" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
     <path d="M0,0 L6,3 L0,6 Z" fill="#94a3b8"/></marker></defs>
   <rect x="10" y="130" width="800" height="80" rx="10" fill="#dcfce7" stroke="#86efac"/>
-  <text x="24" y="152" font-size="13" font-weight="700" fill="#166534">THE PRODUCTION LOOP — Day 8 (the weight of the repo)</text>
+  <text x="24" y="152" font-size="13" font-weight="700" fill="#166534">THE PRODUCTION LOOP: Day 8 (the weight of the repo)</text>
   <g font-size="12" fill="#1a2233">
     <rect x="24" y="164" width="120" height="34" rx="7" fill="#fff" stroke="#86efac"/><text x="34" y="185">evaluate</text>
     <rect x="160" y="164" width="150" height="34" rx="7" fill="#fff" stroke="#86efac"/><text x="170" y="185">evidence gate</text>
     <rect x="326" y="164" width="120" height="34" rx="7" fill="#fff" stroke="#86efac"/><text x="336" y="185">canary</text>
     <rect x="462" y="164" width="110" height="34" rx="7" fill="#fff" stroke="#86efac"/><text x="472" y="185">drift</text>
-    <rect x="588" y="164" width="200" height="34" rx="7" fill="#fff" stroke="#86efac"/><text x="598" y="185">release bundle → GO / NO_GO</text>
+    <rect x="588" y="164" width="200" height="34" rx="7" fill="#fff" stroke="#86efac"/><text x="598" y="185">release bundle -&gt; GO / NO_GO</text>
   </g>
 </svg>
 <figcaption>The agent is a graph you can inspect in LangGraph Studio; the Day 8 loop grades and governs it.</figcaption>
@@ -94,61 +94,76 @@ decision <strong>evidence-based</strong>, using the tools a real team would use.
 </div>
 <table>
   <tr><th>File</th><th>Day</th><th>Role</th></tr>
-  <tr><td><code>src/llm.py</code></td><td>—</td><td>The gateway. Every model + embedding call. Portkey when a key is set; a small local model when not. No vendor SDK lives anywhere else.</td></tr>
+  <tr><td><code>src/llm.py</code></td><td>-</td><td>The gateway. Every model + embedding call. Portkey when a key is set; a small local model when not. No vendor SDK lives anywhere else.</td></tr>
   <tr><td><code>src/graph.py</code></td><td><span class="badge b-day6">6</span><span class="badge b-day7">7</span></td><td>The agent that ships, as a graph.</td></tr>
-  <tr><td><code>src/ops.py</code></td><td><span class="badge b-day8">8</span></td><td><strong>evaluate → gate → canary → drift → release.</strong></td></tr>
+  <tr><td><code>src/ops.py</code></td><td><span class="badge b-day8">8</span></td><td><strong>evaluate, gate, canary, drift, release.</strong></td></tr>
+  <tr><td><code>tests/selfcheck.py</code></td><td><span class="badge b-day8">8</span></td><td>Proves the review, gate, and canary logic with no model needed.</td></tr>
 </table>
 
 <h2>Why each Day 8 choice is the correct one</h2>
 
-<h3>1 · The gate ships on a <em>confidence interval</em>, not an average</h3>
-<p>A system can be <strong>93.75% correct and still fail the gate.</strong> Here is why, from the
-actual run:</p>
-<pre>accuracy 0.9375  ->  95% CI [0.7985, 0.9827]
-VERDICT: NO_SHIP
-reason : lower bound 0.7985 &lt; bar 0.80</pre>
-<p>The gate compares the <strong>lower bound</strong> of a Wilson interval to the bar. "Perfect on 5
-cases" has a lower bound near 0.57 — so it correctly becomes
-<span class="warn">INSUFFICIENT_EVIDENCE</span>, never <span class="good">SHIP</span>. This is
-the single most important line in the repo: it converts "looks good" into "proven good."</p>
+<h3>1. The gate reads an interval, and gives three answers not two</h3>
+<p>A raw average is not evidence. The gate reads the Wilson confidence interval and returns
+one of three verdicts, because "not good enough" and "not proven either way" are different
+situations that call for different responses:</p>
+<table>
+  <tr><th>Verdict</th><th>When</th><th>Meaning</th></tr>
+  <tr><td class="good">SHIP</td><td>lower bound &gt;= bar</td><td>proven above the bar</td></tr>
+  <tr><td class="bad">NO_SHIP</td><td>upper bound &lt; bar</td><td>proven BELOW the bar (genuinely bad)</td></tr>
+  <tr><td class="warn">INSUFFICIENT_EVIDENCE</td><td>otherwise</td><td>too few samples, or the interval straddles the bar: gather more data</td></tr>
+</table>
+<p>The case people get wrong, straight from a run:</p>
+<pre>30/32 = 93.75%   ->   95% CI [0.7985, 0.9827]
+VERDICT: INSUFFICIENT_EVIDENCE
+reason : interval [0.7985, 0.9827] straddles bar 0.80: inconclusive, gather more data</pre>
+<p><strong>93.75% does not ship.</strong> Not because it is bad (it might be great), but because
+the interval straddles the bar: we cannot yet prove it clears 0.80. "Perfect on 5 cases" is
+the same story with a wider interval, so it is INSUFFICIENT (small n), never SHIP. A model
+whose <em>whole</em> interval sits below the bar is NO_SHIP: you have proof it is not good
+enough, which is a stronger statement than doubt.</p>
 <div class="q"><strong>Food for thought.</strong> A stakeholder says "93.75% is basically perfect,
-ship it." Using the interval above, what is your one-sentence reply?</div>
+ship it." Using the interval, what is your one-sentence reply, and how many more cases would
+you need before the lower bound could even reach 0.80?</div>
 
-<h3>2 · The canary uses McNemar's exact test</h3>
-<p>Promoting a candidate over the live model is a <strong>paired</strong> yes/no comparison — the
-same cases, two systems. McNemar is the correct test, and only the cases where the two
-<em>disagree</em> carry information. We promote only when the candidate wins the
-disagreements <strong>and</strong> the result is statistically significant.</p>
-<pre>b = incumbent right, candidate wrong
-c = candidate right, incumbent wrong
-PROMOTE  iff  c &gt; b  AND  p_value &lt; 0.05</pre>
-<div class="q"><strong>Food for thought.</strong> The candidate's average is higher but p = 0.29.
-Do you promote? What does that p-value say about the "improvement"?</div>
+<h3>2. The canary uses McNemar's exact test, and per-class regression</h3>
+<p>Promoting a candidate over the live model is a <strong>paired</strong> yes/no comparison:
+the same cases, two systems. McNemar is the correct test, and only the cases where the two
+<em>disagree</em> carry information. But an overall win can hide a wrecked class, so we also
+attribute regressions per intent:</p>
+<pre>b = incumbent right, candidate wrong        c = candidate right, incumbent wrong
+PROMOTE  iff  c &gt; b   AND   McNemar p &lt; 0.05   AND   no class regressed past the limit</pre>
+<p>The failure this catches: a candidate that fixes 10 cases overall but breaks 2 in the
+<code>repayment</code> class comes out ahead on average, is statistically significant, and is
+still a bad ship. Per-class attribution turns that into a <span class="bad">HOLD</span>.</p>
+<div class="q"><strong>Food for thought.</strong> The candidate's average is higher and the win
+is significant, but one class regressed. Explain to a PM in one sentence why higher accuracy
+was the wrong thing to optimise here.</div>
 
-<h3>3 · Drift uses a CUSUM detector</h3>
-<p>A daily accuracy average hides slow decay — each day's dip looks like noise. CUSUM sums the
+<h3>3. Drift uses a CUSUM detector</h3>
+<p>A daily accuracy average hides slow decay: each day's dip looks like noise. CUSUM sums the
 downward deviations and alarms <em>before</em> the metric visibly craters.</p>
 <pre>steady 0.90  -> alarm day: None
-slow decay   -> alarm day: 5     # fired long before the number "looked bad"</pre>
+slow decay   -> alarm day fires while the daily number still looks healthy</pre>
 <div class="q"><strong>Food for thought.</strong> With a simple threshold ("alarm if daily &lt; 0.80"),
-which day would you have caught the decay — and how many bad decisions happen in between?</div>
+which day would you have caught the decay, and how many bad decisions happen in between?</div>
 
-<h3>4 · The release bundle refuses to say GO on thin evidence</h3>
+<h3>4. The release bundle refuses to say GO on thin evidence</h3>
 <p>The bundle is the artifact you hand to whoever signs off. It emits
 <span class="good">GO</span> only if the gate says SHIP <strong>and</strong> (if run) the canary
-says PROMOTE — otherwise <span class="bad">NO_GO</span>, with the reason attached.</p>
+says PROMOTE. Otherwise <span class="bad">NO_GO</span>, with the reason and any regressed
+classes attached.</p>
 
-<h2>The gateway layer — why the app never imports a provider</h2>
+<h2>The gateway layer: why the app never imports a provider</h2>
 <p><code>src/graph.py</code> and <code>src/ops.py</code> never mention a model vendor. They ask
 <code>src/llm.py</code> for a chat model and an embedder. That indirection buys three things:
 <strong>observability</strong> (all traffic through one gateway), <strong>fallback</strong> (a bad
 provider fails over), and <strong>no lock-in</strong>. Point it at your gateway by editing
-<code>.env</code> — nothing in the graph or the ops loop changes.</p>
+<code>.env</code>; nothing in the graph or the ops loop changes.</p>
 <pre>PORTKEY_API_KEY=&lt;your gateway key&gt;
-PORTKEY_BASE_URL=https://&lt;your-gateway-host&gt;/v1
-LLM_MODEL=&lt;chat model slug&gt;
-EMBED_MODEL=&lt;embedding model slug&gt;</pre>
-<p>Leave the key blank and the same pipeline runs on a small local model — so the whole thing
+PORTKEY_BASE_URL=https://beats.beegrep.com/v1
+LLM_MODEL=@aws-stage-acc/global.anthropic.claude-haiku-4-5-20251001-v1:0
+EMBED_MODEL=@aws-stage-acc/amazon.titan-embed-text-v2:0</pre>
+<p>Leave the key blank and the same pipeline runs on a small local model, so the whole thing
 works on a laptop, offline, before you ever touch a gateway.</p>
 
 <h2>Run it</h2>
@@ -156,8 +171,9 @@ works on a laptop, offline, before you ever touch a gateway.</p>
 cp .env.example .env
 
 python cli.py ask "Do I qualify with a credit score of 640?"
-python cli.py ship        # evaluate -> gate -> GO / NO_GO
-langgraph dev             # inspect &amp; replay the graph in Studio (no Docker)</pre>
+python cli.py ship        # evaluate, gate, GO / NO_GO
+python tests/selfcheck.py # prove the review + gate + canary logic
+langgraph dev             # inspect and replay the graph in Studio (no Docker)</pre>
 
 <h2>Where to go next</h2>
 <div class="q">

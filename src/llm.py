@@ -1,5 +1,5 @@
 """
-Gateway layer — every model call in this app goes through here.
+Gateway layer - every model call in this app goes through here.
 
 Design goals
 ------------
@@ -119,7 +119,8 @@ class _LocalChat:
             from transformers import pipeline
 
             model_id = os.getenv("LOCAL_MODEL", "HuggingFaceTB/SmolLM2-360M-Instruct")
-            self._pipe = pipeline("text-generation", model=model_id, max_new_tokens=256)
+            max_tokens = int(os.getenv("LOCAL_MAX_TOKENS", "256"))
+            self._pipe = pipeline("text-generation", model=model_id, max_new_tokens=max_tokens)
         return self._pipe
 
     def invoke(self, messages):
