@@ -10,7 +10,8 @@ Clone it, run it on a laptop with no keys and no Docker, then point it at your
 gateway by editing one file.
 
 ```bash
-git clone <this-repo> && cd fintech-flagship
+git clone https://github.com/SanthoshSivasubramani/fintech-llmops-agent.git
+cd fintech-llmops-agent
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env          # set OPENAI_API_KEY, or PORTKEY_API_KEY, or neither
@@ -20,6 +21,10 @@ python cli.py ship            # evaluate, gate, GO / NO_GO
 python tests/selfcheck.py     # prove the gate + review + canary logic
 langgraph dev                 # inspect and replay the graph in Studio (no Docker)
 ```
+
+> Expected: with no key (the small local model) or a weak model, `cli.py ship`
+> prints **NO_GO** (often INSUFFICIENT_EVIDENCE) and exits non-zero. That is the
+> gate doing its job, not a broken install. A strong model clears it.
 
 ---
 

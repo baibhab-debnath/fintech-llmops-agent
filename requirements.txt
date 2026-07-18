@@ -1,14 +1,14 @@
 # Core: enough to run the agent + the whole Day 8 loop with an OpenAI OR Portkey
 # key. Light and fast (no torch). For the fully offline local model (no key at
 # all), also install requirements-local.txt.
-langgraph>=0.2.0,<0.3.0
-langchain-core>=0.3.0,<0.4.0
-langchain-openai>=0.2.0,<0.3.0
+langgraph>=1.0,<2
+langchain-core>=1.0,<2
+langchain-openai>=0.2,<2
 httpx>=0.27.0
 python-dotenv>=1.0.0
 
 # Serve locally (no Docker) + optional tracing to LangSmith
-langgraph-cli[inmem]>=0.1.55
+langgraph-cli[inmem]>=0.4,<1
 langsmith>=0.1.0
 
 # Notebooks
