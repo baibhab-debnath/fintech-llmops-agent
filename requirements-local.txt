@@ -3,4 +3,3 @@
 # PORTKEY_API_KEY, which is the recommended path for a live session.
 transformers>=4.40.0
 torch>=2.2.0
-sentence-transformers>=3.0.0

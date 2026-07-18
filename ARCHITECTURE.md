@@ -25,7 +25,7 @@ fallback), and points at your gateway by editing one file.
 
 An agent that answers correctly on your desk is not the same thing as an agent
 that is safe to put in front of customers. Days 6 and 7 of the course get you
-the agent (routing, RAG, guardrails) and the model (fine-tuning). Neither
+the agent (routing, retrieval, guardrails) and the model (fine-tuning). Neither
 answers the question this repo is about:
 
 > Has this system earned the right to ship, and how do we keep it honest once it
@@ -47,7 +47,7 @@ uses.
 |                                                             |
 |  guard_in -> route -> retrieve -> generate -> guard_out     |
 |   screen     pick     policy      model via    screen out;  |
-|   input      intent   RAG         gateway      escalate?    |
+|   input      intent   lookup      gateway      escalate?    |
 |                                                    |        |
 |                                              (low conf /    |
 |                                               PII / over-   |
@@ -56,7 +56,7 @@ uses.
 |                                                 review       |
 +-------------------------------------------------------------+
       |                              ^
-      | every model call            | asks for a chat model / embedder
+      | every model call            | asks for a chat model
       v                              |
 +-------------------------------------------------------------+
 |  THE GATEWAY  (src/llm.py)                                  |
@@ -81,8 +81,7 @@ the weight of the repo sits.
 
 ### Runtime code (`src/`)
 
-**`src/llm.py` - the gateway layer.** The one place any model or embedding call
-happens. Key parts:
+**`src/llm.py` - the gateway layer.** The one place any model call happens. Key parts:
 
 * `provider()` - reads `.env` and returns 'portkey', 'openai', or 'local'
   (Portkey if its key is set, else OpenAI if its key is set, else local). Portkey
@@ -93,11 +92,8 @@ happens. Key parts:
   OpenAI key; `_clean_transport` strips `x-stainless-*` headers), OpenAI directly
   (your own key), or `_LocalChat` (a small offline model; raises a clear error if
   its extra deps are not installed).
-* `get_embedder()` - the matching backend: gateway embeddings, OpenAI embeddings,
-  or local MiniLM.
 * `_maybe_enable_tracing()` - if a LangSmith key is present, turns on tracing so
   every run shows up at smith.langchain.com. No-op without a key.
-* `_embed_model_slug()` - reads `EMBED_MODEL`, or `EMBEDDING_MODEL` as an alias.
 
 **`src/graph.py` - the agent, as a graph.** Defines `AgentState` (the dict that
 flows through), a small in-repo policy corpus (`_POLICY`) so retrieval is real
@@ -105,7 +101,8 @@ without external services, and the nodes:
 
 * `guard_in` - screens the request for prompt-injection and out-of-scope asks.
 * `route` - classifies intent (eligibility / documents / repayment / rejection).
-* `retrieve` - grounds the answer in the matching policy text (RAG).
+* `retrieve` - grounds the answer in the matching policy (intent -> policy lookup;
+  swap in a vector store for embedding-based RAG).
 * `generate` - the model call, via the gateway, grounded on the retrieved policy.
   Refuses safely if the input was flagged. Computes a grounding-based confidence.
 * `guard_out` - screens the response for a PII-like number and over-promising,
@@ -175,8 +172,8 @@ prompts. Self-contained, opens in any browser.
 **`requirements.txt`** - core, light (no torch): langgraph + langchain(-openai) +
 httpx for the agent, langgraph-cli and langsmith for serving and tracing, jupyter.
 
-**`requirements-local.txt`** - optional heavy extras (torch, transformers,
-sentence-transformers), needed only for the fully offline local backend.
+**`requirements-local.txt`** - optional heavy extras (torch, transformers), needed
+only for the fully offline local backend (no key set).
 
 **`.env.example`** - copy to `.env`. Carries known-good gateway defaults (URL and
 model slugs), so you normally only paste `PORTKEY_API_KEY`. Blank key means the
@@ -223,16 +220,15 @@ python tests/selfcheck.py     # prove the review + gate + canary logic
 langgraph dev                 # LangGraph Studio, no Docker
 ```
 
-## 7. How it was tested
+## 7. How to verify it works
 
-* `tests/selfcheck.py`: 13 checks, all pass (review node fires on low confidence
-  and on over-promise; the three gate verdicts; the canary HOLDs on a per-class
-  regression despite an overall win).
-* `run.ipynb`: executed end-to-end with the local model, zero error cells; the
-  gate, canary, drift, and release-bundle outputs are all coherent.
-* `langgraph dev`: the graph loads and serves (health endpoint returns ok; the
-  graph registers as assistant `agent`).
-* The Portkey gateway path is confirmed reachable (a probe with an invalid key
-  returns the gateway's own auth error, which proves endpoint, model slug, and
-  header-auth are correct; a valid key is all that is needed).
-* Every shipped file is pure ASCII, with no author or secret leaks.
+* `python tests/selfcheck.py` - 13 checks pass with no model or key needed: the
+  review node on low confidence and on over-promise, the three gate verdicts, and
+  the canary that HOLDs on a per-class regression despite an overall win.
+* `run.ipynb` runs end-to-end; it ships without saved cell outputs so you run it fresh.
+* `langgraph dev` serves the graph (the health endpoint returns ok and the graph
+  registers as assistant `agent`).
+* The Portkey gateway path is reachable: a probe with an invalid key returns the
+  gateway's own auth error, which confirms the endpoint, model slug, and header
+  auth are correct; a valid key is all that is needed.
+* Every file is plain ASCII, and no secrets are committed (`.env` is gitignored).

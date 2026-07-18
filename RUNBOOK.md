@@ -21,7 +21,7 @@ anyone who clones the repo does **not** get your key.
 
 ---
 
-## Requirements (say this to the room)
+## Requirements
 
 * **Python 3.10+**, **git**, and **pip**. That is all.
 * Core install is light (about 200 MB, no torch): `pip install -r requirements.txt`.

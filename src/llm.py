@@ -4,8 +4,7 @@ Gateway layer - every model call in this app goes through here.
 Design goals
 ------------
 1. Provider-agnostic. The graph never imports a vendor SDK; it asks this module
-   for a chat model and an embedder. Swap the gateway or the model by editing
-   .env, not code.
+   for a chat model. Swap the gateway or the model by editing .env, not code.
 2. Observable. When a Portkey gateway is configured, all traffic is routed
    through it so latency, cost and failures are visible in one place.
 3. Runs keyless. If no gateway key is present, we fall back to a small local
@@ -13,17 +12,16 @@ Design goals
 
 Configuration (see .env.example)
 --------------------------------
-    PORTKEY_API_KEY   gateway key. If unset -> local fallback.
+    PORTKEY_API_KEY   gateway key. If unset -> OpenAI, else local fallback.
     PORTKEY_BASE_URL  gateway endpoint, e.g. https://<host>/v1
     LLM_MODEL         model slug the gateway understands
-    EMBED_MODEL       embedding model slug
-    LOCAL_MODEL       HF model id used when no gateway key (default: small)
+    OPENAI_API_KEY    use OpenAI directly with your own key
+    LOCAL_MODEL       HF model id used when no key is set (default: small)
 """
 from __future__ import annotations
 
 import os
 from functools import lru_cache
-from typing import List
 
 try:  # let .env populate os.environ for cli.py, notebooks, tests (langgraph dev loads it itself)
     from dotenv import load_dotenv
@@ -40,7 +38,7 @@ def gateway_active() -> bool:
 
 def provider() -> str:
     """
-    Which backend get_chat_model()/get_embedder() use, decided from the env:
+    Which backend get_chat_model() uses, decided from the env:
 
       PORTKEY_API_KEY set -> 'portkey'  (gateway: observability, fallback, no lock-in)
       OPENAI_API_KEY  set -> 'openai'   (your own key, straight to OpenAI)
@@ -69,11 +67,6 @@ def _maybe_enable_tracing() -> None:
 
 
 _maybe_enable_tracing()
-
-
-def _embed_model_slug() -> str:
-    """EMBED_MODEL, or EMBEDDING_MODEL as an alias (matches other repos' naming)."""
-    return (os.getenv("EMBED_MODEL") or os.getenv("EMBEDDING_MODEL") or "").strip()
 
 
 # --------------------------------------------------------------------------- #
@@ -195,61 +188,11 @@ def _flatten(messages) -> str:
 
 
 # --------------------------------------------------------------------------- #
-#  Embeddings (used by the retrieval node)
+#  Retrieval note
 # --------------------------------------------------------------------------- #
-@lru_cache(maxsize=1)
-def get_embedder():
-    p = provider()
-    if p == "portkey":
-        return _GatewayEmbeddings()
-    if p == "openai":
-        from langchain_openai import OpenAIEmbeddings
-
-        return OpenAIEmbeddings(
-            model=os.getenv("OPENAI_EMBED_MODEL", "text-embedding-3-small"),
-            api_key=os.environ["OPENAI_API_KEY"].strip(),
-        )
-    return _LocalEmbeddings()
-
-
-class _GatewayEmbeddings:
-    """Embeds one text at a time through the gateway's embeddings endpoint."""
-
-    def __init__(self) -> None:
-        import httpx
-
-        self._base = os.environ["PORTKEY_BASE_URL"].rstrip("/")
-        self._model = _embed_model_slug()
-        self._headers = {"x-portkey-api-key": os.environ["PORTKEY_API_KEY"].strip()}
-        self._client = httpx.Client(transport=_clean_transport(), timeout=60.0)
-
-    def _one(self, text: str) -> List[float]:
-        r = self._client.post(
-            f"{self._base}/embeddings",
-            headers=self._headers,
-            json={"model": self._model, "input": text},
-        )
-        r.raise_for_status()
-        return r.json()["data"][0]["embedding"]
-
-    def embed_documents(self, texts: List[str]) -> List[List[float]]:
-        return [self._one(t) for t in texts]
-
-    def embed_query(self, text: str) -> List[float]:
-        return self._one(text)
-
-
-class _LocalEmbeddings:
-    """Offline sentence-embeddings fallback (MiniLM)."""
-
-    def __init__(self) -> None:
-        from sentence_transformers import SentenceTransformer
-
-        model_id = os.getenv("LOCAL_EMBED_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
-        self._m = SentenceTransformer(model_id)
-
-    def embed_documents(self, texts: List[str]) -> List[List[float]]:
-        return self._m.encode(texts, normalize_embeddings=True).tolist()
-
-    def embed_query(self, text: str) -> List[float]:
-        return self._m.encode([text], normalize_embeddings=True)[0].tolist()
+# This demo's graph grounds each answer on policy BY INTENT (see the retrieve node
+# in src/graph.py: it maps the routed intent -> the matching policy text). That is
+# a deliberate choice for a Day 8 shipping demo, so no embedding model is needed.
+# To extend to vector RAG, add an embedder here and have retrieve() search a vector
+# store instead of the intent -> policy map; every downstream gate/canary/monitor
+# works unchanged.
