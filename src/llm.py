@@ -74,19 +74,82 @@ _maybe_enable_tracing()
 # --------------------------------------------------------------------------- #
 def _clean_transport():
     """
-    Some OpenAI-compatible clients attach x-stainless-* telemetry headers that
-    a strict gateway rejects. This transport removes them on the way out.
+    Strip x-stainless-* telemetry and override user-agent before hitting the gateway.
+    Both cause 403 on beats.beegrep.com.
     """
     import httpx
 
     class _CleanHeaders(httpx.HTTPTransport):
         def handle_request(self, request):
             for h in list(request.headers.keys()):
-                if h.lower().startswith("x-stainless-"):
+                if h.lower().startswith("x-stainless"):
                     del request.headers[h]
+            if "user-agent" in request.headers:
+                request.headers["user-agent"] = "fintech-llmops-agent/0.1.0"
             return super().handle_request(request)
 
     return _CleanHeaders()
+
+
+# --------------------------------------------------------------------------- #
+#  ChatOpenAI subclass: bypasses with_raw_response (broken with custom transports)
+# --------------------------------------------------------------------------- #
+class _PortkeyChatOpenAI:
+    """LangChain ChatOpenAI workaround for langchain-openai >= 0.3.
+
+    langchain-openai 1.x uses client.with_raw_response.create() internally,
+    which doesn't work with custom httpx transports (returns ChatCompletion
+    directly instead of LegacyAPIResponse). This subclass overrides _generate
+    to call client.create() directly and manually constructs the ChatResult.
+    """
+    _instance = None
+
+    def __new__(cls, **kwargs):
+        # Defer the import so it only happens when portkey path is taken
+        from langchain_openai import ChatOpenAI
+        import json as _json
+        from langchain_core.messages import AIMessage
+        from langchain_core.outputs import ChatGeneration, ChatResult
+
+        class _Impl(ChatOpenAI):
+            def _generate(self, messages, stop=None, run_manager=None, **kw):
+                payload = self._get_request_payload(messages, stop=stop, **kw)
+                payload.pop("stream", None)
+                response = self.client.create(**payload)
+                choice = response.choices[0].message
+
+                tool_calls = []
+                additional_kwargs = {}
+                if choice.tool_calls:
+                    additional_kwargs["tool_calls"] = [
+                        {"id": tc.id, "type": "function",
+                         "function": {"name": tc.function.name, "arguments": tc.function.arguments}}
+                        for tc in choice.tool_calls
+                    ]
+                    tool_calls = [
+                        {"name": tc.function.name, "args": _json.loads(tc.function.arguments),
+                         "id": tc.id, "type": "tool_call"}
+                        for tc in choice.tool_calls
+                    ]
+
+                message = AIMessage(
+                    content=choice.content or "",
+                    additional_kwargs=additional_kwargs,
+                    tool_calls=tool_calls,
+                    response_metadata={"model_name": response.model},
+                )
+                usage = response.usage
+                llm_output = {
+                    "token_usage": {
+                        "prompt_tokens": usage.prompt_tokens if usage else 0,
+                        "completion_tokens": usage.completion_tokens if usage else 0,
+                        "total_tokens": usage.total_tokens if usage else 0,
+                    },
+                    "model_name": response.model,
+                }
+                return ChatResult(generations=[ChatGeneration(message=message)], llm_output=llm_output)
+
+        return _Impl(**kwargs)
 
 
 # --------------------------------------------------------------------------- #
@@ -106,21 +169,32 @@ def get_chat_model(temperature: float = 0.0):
 
     if p == "portkey":
         import httpx
-        from langchain_openai import ChatOpenAI
+        import openai as _openai
 
         base_url = os.environ["PORTKEY_BASE_URL"].rstrip("/")
         model = os.getenv("LLM_MODEL", "").strip()
-        headers = {"x-portkey-api-key": os.environ["PORTKEY_API_KEY"].strip()}
+        api_key = os.environ["PORTKEY_API_KEY"].strip()
 
-        return ChatOpenAI(
+        # Build an OpenAI client ourselves with the custom transport, then
+        # wrap it in our ChatOpenAI subclass that bypasses with_raw_response.
+        oai_client = _openai.OpenAI(
+            api_key="pk-dummy",
+            base_url=base_url,
+            http_client=httpx.Client(transport=_clean_transport(), timeout=60.0),
+            default_headers={"x-portkey-api-key": api_key},
+        )
+
+        llm = _PortkeyChatOpenAI(
             model=model,
             temperature=temperature,
             base_url=base_url,
-            api_key="pk-dummy",  # gateway authenticates via the header above
-            default_headers=headers,
-            http_client=httpx.Client(transport=_clean_transport(), timeout=60.0),
+            api_key="pk-dummy",
             max_retries=2,
         )
+        # Override LangChain's internal client with ours
+        llm.client = oai_client.chat.completions
+        llm.root_client = oai_client
+        return llm
 
     if p == "openai":
         from langchain_openai import ChatOpenAI
