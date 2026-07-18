@@ -159,7 +159,7 @@ class CanaryResult:
     c: int  # candidate right, incumbent wrong (overall)
     p_value: float
     verdict: str  # "PROMOTE" | "HOLD"
-    # per intent -> {"b": regressions, "c": fixes}; a class regresses when b > c there
+    # per intent -> {"b": regressions, "c": fixes}; flagged when (b - c) > regress_limit
     per_intent: Dict[str, Dict[str, int]] = field(default_factory=dict)
     regressed: List[str] = field(default_factory=list)  # classes that regressed past the limit
     reason: str = ""
