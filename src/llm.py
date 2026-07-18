@@ -25,10 +25,35 @@ import os
 from functools import lru_cache
 from typing import List
 
+try:  # let .env populate os.environ for cli.py, notebooks, tests (langgraph dev loads it itself)
+    from dotenv import load_dotenv
+
+    load_dotenv()
+except ImportError:
+    pass
+
 
 def gateway_active() -> bool:
     """True when a Portkey gateway key is configured."""
     return bool(os.getenv("PORTKEY_API_KEY", "").strip())
+
+
+def provider() -> str:
+    """
+    Which backend get_chat_model()/get_embedder() use, decided from the env:
+
+      PORTKEY_API_KEY set -> 'portkey'  (gateway: observability, fallback, no lock-in)
+      OPENAI_API_KEY  set -> 'openai'   (your own key, straight to OpenAI)
+      neither         set -> 'local'    (small offline model; requirements-local.txt)
+
+    Portkey is preferred only if both keys are present. Nothing in the graph or
+    the Day 8 loop depends on this choice.
+    """
+    if os.getenv("PORTKEY_API_KEY", "").strip():
+        return "portkey"
+    if os.getenv("OPENAI_API_KEY", "").strip():
+        return "openai"
+    return "local"
 
 
 def _maybe_enable_tracing() -> None:
@@ -77,13 +102,16 @@ def _clean_transport():
 @lru_cache(maxsize=1)
 def get_chat_model(temperature: float = 0.0):
     """
-    Return a LangChain chat model.
+    Return a LangChain chat model, chosen from the environment (see provider()).
 
-    Gateway path: ChatOpenAI pointed at the Portkey base URL, authenticated with
-    the x-portkey-api-key header (NOT bearer). The OpenAI 'api_key' is a dummy
-    because the gateway does the real auth.
+    portkey: ChatOpenAI pointed at the Portkey base URL, authenticated with the
+             x-portkey-api-key header (NOT bearer); the OpenAI api_key is a dummy.
+    openai:  ChatOpenAI straight to OpenAI with your own key.
+    local:   a small offline model, still a real generation path.
     """
-    if gateway_active():
+    p = provider()
+
+    if p == "portkey":
         import httpx
         from langchain_openai import ChatOpenAI
 
@@ -98,6 +126,16 @@ def get_chat_model(temperature: float = 0.0):
             api_key="pk-dummy",  # gateway authenticates via the header above
             default_headers=headers,
             http_client=httpx.Client(transport=_clean_transport(), timeout=60.0),
+            max_retries=2,
+        )
+
+    if p == "openai":
+        from langchain_openai import ChatOpenAI
+
+        return ChatOpenAI(
+            model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
+            temperature=temperature,
+            api_key=os.environ["OPENAI_API_KEY"].strip(),
             max_retries=2,
         )
 
@@ -116,7 +154,14 @@ class _LocalChat:
 
     def _ensure(self):
         if self._pipe is None:
-            from transformers import pipeline
+            try:
+                from transformers import pipeline
+            except ImportError as e:
+                raise RuntimeError(
+                    "No API key is set and the offline model is not installed. "
+                    "Set OPENAI_API_KEY or PORTKEY_API_KEY in .env, or run "
+                    "`pip install -r requirements-local.txt` to use the local model."
+                ) from e
 
             model_id = os.getenv("LOCAL_MODEL", "HuggingFaceTB/SmolLM2-360M-Instruct")
             max_tokens = int(os.getenv("LOCAL_MAX_TOKENS", "256"))
@@ -154,8 +199,16 @@ def _flatten(messages) -> str:
 # --------------------------------------------------------------------------- #
 @lru_cache(maxsize=1)
 def get_embedder():
-    if gateway_active():
+    p = provider()
+    if p == "portkey":
         return _GatewayEmbeddings()
+    if p == "openai":
+        from langchain_openai import OpenAIEmbeddings
+
+        return OpenAIEmbeddings(
+            model=os.getenv("OPENAI_EMBED_MODEL", "text-embedding-3-small"),
+            api_key=os.environ["OPENAI_API_KEY"].strip(),
+        )
     return _LocalEmbeddings()
 
 

@@ -84,14 +84,17 @@ the weight of the repo sits.
 **`src/llm.py` - the gateway layer.** The one place any model or embedding call
 happens. Key parts:
 
+* `provider()` - reads `.env` and returns 'portkey', 'openai', or 'local'
+  (Portkey if its key is set, else OpenAI if its key is set, else local). Portkey
+  is optional; the app is not tied to any one provider.
 * `gateway_active()` - true when `PORTKEY_API_KEY` is set.
-* `get_chat_model()` - returns a LangChain `ChatOpenAI` pointed at the Portkey
-  base URL, authenticated with the `x-portkey-api-key` header (not Bearer; the
-  OpenAI key is a dummy). A custom httpx transport (`_clean_transport`) strips
-  `x-stainless-*` telemetry headers the gateway rejects. If no key is set, it
-  returns `_LocalChat`, a small local model so the pipeline still runs.
-* `get_embedder()` - `_GatewayEmbeddings` (one text at a time through the
-  gateway) or `_LocalEmbeddings` (MiniLM) as the keyless fallback.
+* `get_chat_model()` - one of three backends per `provider()`: the Portkey
+  gateway (`ChatOpenAI` at the Portkey base URL, `x-portkey-api-key` header, dummy
+  OpenAI key; `_clean_transport` strips `x-stainless-*` headers), OpenAI directly
+  (your own key), or `_LocalChat` (a small offline model; raises a clear error if
+  its extra deps are not installed).
+* `get_embedder()` - the matching backend: gateway embeddings, OpenAI embeddings,
+  or local MiniLM.
 * `_maybe_enable_tracing()` - if a LangSmith key is present, turns on tracing so
   every run shows up at smith.langchain.com. No-op without a key.
 * `_embed_model_slug()` - reads `EMBED_MODEL`, or `EMBEDDING_MODEL` as an alias.
@@ -169,9 +172,11 @@ release bundle), with food-for-thought questions.
 architecture figure, why each Day 8 choice is correct, and the food-for-thought
 prompts. Self-contained, opens in any browser.
 
-**`requirements.txt`** - langgraph + langchain(-openai) + httpx for the agent;
-langgraph-cli and langsmith for serving and tracing; transformers/torch/
-sentence-transformers for the keyless local fallback; jupyter for the notebooks.
+**`requirements.txt`** - core, light (no torch): langgraph + langchain(-openai) +
+httpx for the agent, langgraph-cli and langsmith for serving and tracing, jupyter.
+
+**`requirements-local.txt`** - optional heavy extras (torch, transformers,
+sentence-transformers), needed only for the fully offline local backend.
 
 **`.env.example`** - copy to `.env`. Carries known-good gateway defaults (URL and
 model slugs), so you normally only paste `PORTKEY_API_KEY`. Blank key means the
@@ -180,7 +185,10 @@ local fallback runs.
 **`.gitignore`** - keeps `.env`, caches, and `.langgraph_api/` out of git.
 
 **`README.md`** - the front door: quickstart, the bigger problem, the file map,
-why each Day 8 choice is correct, the graph, and how to point it at your gateway.
+why each Day 8 choice is correct, the graph, and how to choose a backend.
+
+**`RUNBOOK.md`** - step-by-step for running this live: clone, install, key, run,
+and what to say to a room following along. Explains the three backends.
 
 **`ARCHITECTURE.md`** - this file.
 
@@ -208,7 +216,7 @@ evaluate(graph over cases) -> evidence_gate (Wilson, 3 verdicts)
 
 ```bash
 pip install -r requirements.txt
-cp .env.example .env          # paste PORTKEY_API_KEY, or leave blank for local
+cp .env.example .env          # set OPENAI_API_KEY, or PORTKEY_API_KEY, or neither
 python cli.py ask "Do I qualify with a credit score of 640?"
 python cli.py ship            # the Day 8 GO / NO_GO decision
 python tests/selfcheck.py     # prove the review + gate + canary logic

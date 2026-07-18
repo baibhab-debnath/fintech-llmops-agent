@@ -13,7 +13,7 @@ gateway by editing one file.
 git clone <this-repo> && cd fintech-flagship
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env          # leave PORTKEY_API_KEY blank to run keyless
+cp .env.example .env          # set OPENAI_API_KEY, or PORTKEY_API_KEY, or neither
 
 python cli.py ask "Do I qualify with a credit score of 640?"
 python cli.py ship            # evaluate, gate, GO / NO_GO
@@ -110,19 +110,19 @@ get the cloud traces. `langgraph dev` also gives you a local Studio view either 
 
 ---
 
-## Point it at your gateway
+## Choose a backend (Portkey is optional)
 
-`.env.example` already carries known-good gateway defaults, so normally you only
-paste your key:
+The app picks a backend from `.env`, so you are not tied to any one provider:
 
-```
-PORTKEY_API_KEY=<your gateway key>     # the only line you must fill
-PORTKEY_BASE_URL=https://beats.beegrep.com/v1
-LLM_MODEL=@aws-stage-acc/global.anthropic.claude-haiku-4-5-20251001-v1:0
-EMBED_MODEL=@aws-stage-acc/amazon.titan-embed-text-v2:0
-```
+| Set in `.env` | Backend | Notes |
+|---|---|---|
+| `OPENAI_API_KEY` | OpenAI directly | simplest personal setup; light install |
+| `PORTKEY_API_KEY` | Portkey gateway | shared key; observability, fallback, no lock-in |
+| neither | local model | fully offline; also `pip install -r requirements-local.txt` |
 
-Leave `PORTKEY_API_KEY` blank and the same pipeline runs on a small local model.
-Nothing else changes: `src/graph.py` and `src/ops.py` never mention a provider.
-That indirection is the point: the gateway gives you observability, fallback and
-no lock-in, and the app stays portable.
+Your key lives in `.env`, which is **gitignored**, so it is never pushed and
+anyone who clones the repo never sees it. `src/graph.py` and `src/ops.py` never
+mention a provider; only `src/llm.py` knows which backend is in use.
+
+For a step-by-step live-session guide (clone, install, key, run, and what to say
+to a room following along), see **`RUNBOOK.md`**.

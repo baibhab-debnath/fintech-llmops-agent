@@ -1,0 +1,6 @@
+# Optional: the fully offline fallback model, used ONLY when no API key is set.
+# Heavy (torch is ~2GB). Skip this entirely if you run with OPENAI_API_KEY or
+# PORTKEY_API_KEY, which is the recommended path for a live session.
+transformers>=4.40.0
+torch>=2.2.0
+sentence-transformers>=3.0.0
